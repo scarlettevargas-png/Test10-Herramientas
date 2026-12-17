@@ -1,0 +1,171 @@
+
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{hyperref}
+
+\setlength{\intextsep}{6pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{3pt}
+\begin{document}
+
+\begin{center}
+    {\large Universidad de Santiago de Chile}\\
+    Departamento de Ingeniería en Obras Civiles\\
+    Herramientas Computacionales para Ingeniería II\\[0.3cm]
+    {\Large\textbf{Test 10: Experimento controlado en PyTorch}}\\[0.2cm]
+    Scarlette Vargas Guerrero\\
+    17 de diciembre de 2026
+\end{center}
+
+\section{Objetivo}
+
+Comparar el desempeño de dos redes neuronales MLP 
+en la predicción de flechas de vigas en voladizo,
+modificando únicamente el número de neuronas de
+la capa oculta y utilizando como referencia la
+solución analítica de Euler--Bernoulli.
+
+\section{Metodología}
+
+Se utilizaron 100 registros sintéticos correspondientes
+a 20 vigas, con cinco estados de carga por viga.
+Las variables de entrada fueron la longitud $L$,
+el ancho $b$, la altura $h$, el módulo de elasticidad
+$E$ y la carga aplicada $P$. La variable objetivo
+corresponde a la flecha en milímetros.
+
+La partición se realizó por identificador de viga
+con semilla 2026, distribuyendo los datos en
+12 vigas para entrenamiento, 4 para validación
+y 4 para prueba. Se verificó que no existieran
+identificadores compartidos entre subconjuntos.
+La normalización se obtuvo exclusivamente a partir
+del conjunto de entrenamiento para evitar fuga de
+información \cite{sklearn}.
+
+\begin{table}[H]
+\centering
+\caption{Configuraciones de las redes neuronales.}
+\begin{tabular}{lcc}
+\toprule
+Parámetro & MLP A & MLP B \\
+\midrule
+Neuronas de entrada & 5 & 5 \\
+Neuronas ocultas & 16 & 32 \\
+Neuronas de salida & 1 & 1 \\
+Activación & ReLU & ReLU \\
+Optimizador & Adam & Adam \\
+Tasa de aprendizaje & 0,01 & 0,01 \\
+Épocas & 400 & 400 \\
+Función de pérdida & MSE & MSE \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambos modelos fueron implementados en PyTorch
+\cite{pytorch}, manteniendo las mismas condiciones
+de entrenamiento. La selección se realizó mediante
+el menor RMSE de validación, antes de evaluar test.
+
+\section{Referencia analítica}
+
+La flecha de una viga en voladizo sometida a una
+carga puntual en su extremo se calculó mediante:
+
+\begin{equation}
+I=\frac{bh^3}{12},
+\qquad
+\delta_{EB}=\frac{PL^3}{3EI}\cdot1000
+\end{equation}
+
+El factor 1000 permite expresar la flecha en
+milímetros. Esta referencia se calculó de forma
+independiente de la variable objetivo.
+
+
+\section{Resultados y discusión}
+
+\begin{table}[H]
+\centering
+\caption{Errores de validación y prueba, expresados en mm.}
+\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Validación}
+& \multicolumn{2}{c}{Prueba}\\
+Modelo & MAE & RMSE & MAE & RMSE\\
+\midrule
+MLP A & 0,9194 & 1,9780 & 0,1432 & 0,2161\\
+MLP B & 1,0052 & 1,9980 & 0,2609 & 0,3745\\
+Euler--Bernoulli & -- & -- & 0,0167 & 0,0195\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se seleccionó la MLP A debido a su menor RMSE
+de validación. El aumento del número de neuronas
+no produjo una mejora en la generalización.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\textwidth]{curvas.png}
+\caption{Evolución del RMSE durante el entrenamiento
+y la validación de ambas redes.}
+\end{figure}
+
+Las curvas muestran una disminución del error de
+entrenamiento, mientras que el error de validación
+se estabiliza cerca de 2 mm. Esta diferencia
+sugiere un posible sobreajuste, asociado al número
+reducido de vigas disponibles.
+
+\begin{table}[H]
+\centering
+\caption{Casos de mayor error de la MLP A, en mm.}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Caso & Objetivo & MLP A & Error abs. & Euler--B.\\
+\midrule
+V036-C05 & 0,5655 & -0,0039 & 0,5694 & 0,5328\\
+V036-C04 & 0,4642 & 0,0781 & 0,3861 & 0,4440\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En ambos casos la MLP A subestima la flecha.
+Para C05 se obtiene incluso un valor negativo,
+inconsistente con la convención positiva de los
+datos. La red no incorpora restricciones físicas
+que garanticen predicciones admisibles.
+
+\section{Conclusiones}
+
+Euler--Bernoulli presentó menores errores que
+ambas redes. Su diferencia respecto a los datos
+puede asociarse a que la referencia no considera
+la deformación por cortante. No se garantiza la
+generalización fuera de los rangos geométricos,
+materiales y de carga estudiados, ni para otras
+condiciones de apoyo. Las métricas también están
+limitadas por el reducido número de vigas de prueba.
+
+\subsection*{Declaración de uso de IA}
+
+Se utilizó ChatGPT como apoyo en la interpretación de los códigos y redacción del informe.
+
+{\small
+\bibliographystyle{unsrt}
+\bibliography{referencias}
+}
+
+\end{document}
